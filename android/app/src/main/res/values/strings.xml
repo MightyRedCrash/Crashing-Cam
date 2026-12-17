@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Crashing-Cam</string>
+    <string name="device_admin_desc">Permite el modo cámara dedicada (Kiosco) en Crashing-Cam.</string>
+</resources>

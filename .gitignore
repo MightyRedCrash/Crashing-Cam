@@ -1,0 +1,28 @@
+# Keystores & signing secrets
+keystore/
+*.jks
+*.keystore
+
+# Compiled artifacts & installer distribution binaries
+dist/
+*.apk
+*.exe
+*.zip
+
+# Android Gradle & build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.idea/
+*.iml
+
+# Python / PyInstaller / Launcher runtime data
+launcher/build/
+launcher/data/
+launcher/assets/*.ico
+**/__pycache__/
+*.pyc
+*.pyo
+*.spec
+.pytest_cache/

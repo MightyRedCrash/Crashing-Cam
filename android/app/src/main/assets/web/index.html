@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Crashing-Cam • Monitor en Vivo</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #131922;
+    --panel-2: #1a222d;
+    --border: #283241;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --warn: #d29922;
+    --danger: #ff1e2d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .hidden { display: none !important; }
+
+  /* Login View */
+  .login-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 390px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 24px;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .brand-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 10px var(--danger);
+  }
+  .login-sub {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .input-group {
+    margin-top: 20px;
+    position: relative;
+  }
+  .input-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+  input[type="password"], input[type="text"] {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 12px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    user-select: none;
+  }
+  .btn:hover { background: #222c3a; border-color: #3a485c; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: #1f6feb;
+    border-color: #388bfd;
+    color: #fff;
+  }
+  .btn-primary:hover { background: #388bfd; }
+  .btn-active {
+    background: rgba(88, 166, 255, 0.18);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-night {
+    background: rgba(63, 185, 80, 0.18);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .btn-danger {
+    background: rgba(255, 30, 45, 0.16);
+    border-color: var(--danger);
+    color: #ff6b74;
+  }
+  .login-submit {
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+    font-size: 15px;
+  }
+  .err-msg {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #ff6b74;
+    min-height: 18px;
+  }
+
+  /* Monitor Shell */
+  .topbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .top-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .live-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(63, 185, 80, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(63, 185, 80, 0.4);
+  }
+  .live-pill.offline {
+    background: rgba(255, 30, 45, 0.15);
+    color: #ff6b74;
+    border-color: rgba(255, 30, 45, 0.4);
+  }
+  .telemetry-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .chip {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .chip.ok { border-color: rgba(63, 185, 80, 0.45); color: #7ee787; }
+  .chip.warn { border-color: rgba(210, 153, 34, 0.55); color: #e3b341; }
+  .chip.alert {
+    border-color: var(--danger);
+    background: rgba(255, 30, 45, 0.18);
+    color: #ff7b83;
+    animation: pulseBorder 1.2s infinite;
+  }
+  @keyframes pulseBorder {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 30, 45, 0.45); }
+    50% { box-shadow: 0 0 0 5px rgba(255, 30, 45, 0); }
+  }
+
+  .alert-banner {
+    background: #3d0c11;
+    border-bottom: 1px solid var(--danger);
+    color: #ffd7da;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .main-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 310px;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1500px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 920px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+      padding: 10px;
+      gap: 10px;
+    }
+  }
+
+  .video-card {
+    background: #050709;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .video-stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+  }
+  .video-stage img {
+    width: 100%;
+    max-height: 76vh;
+    object-fit: contain;
+    display: block;
+  }
+  .video-overlay-msg {
+    position: absolute;
+    background: rgba(11, 15, 20, 0.85);
+    border: 1px solid var(--border);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .video-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .controls-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-self: start;
+  }
+  .ctrl-section h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .ctrl-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ctrl-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-box {
+    width: 100%;
+    max-width: 480px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .modal-box h2 { font-size: 17px; margin-bottom: 10px; }
+  .modal-box p, .modal-box li {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .modal-box ul { padding-left: 18px; margin: 8px 0 14px; }
+  .info-kv {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-wrap hidden">
+    <div class="login-card">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Crashing-Cam</span>
+      </div>
+      <p class="login-sub">
+        Ingresa la clave de acceso de la cámara. Se guardará en este dispositivo para conectarte directo la próxima vez.
+      </p>
+      <form id="loginForm">
+        <div class="input-group">
+          <label for="keyInput">Clave de cámara</label>
+          <div class="input-row">
+            <input id="keyInput" type="password" autocomplete="current-password" placeholder="Clave configurada" required>
+            <button type="button" id="toggleKeyBtn" class="btn" title="Mostrar/Ocultar">Ver</button>
+          </div>
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-primary login-submit">Conectar a la cámara</button>
+        <div id="loginError" class="err-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MONITOR VIEW -->
+  <div id="monitorView" class="hidden">
+    <header class="topbar">
+      <div class="top-left">
+        <div class="brand" style="font-size:17px">
+          <span class="brand-dot"></span>
+          <span>Crashing-Cam</span>
+        </div>
+        <span id="liveBadge" class="live-pill">EN VIVO</span>
+      </div>
+
+      <div class="telemetry-row">
+        <span id="chipBattery" class="chip">Batería: --%</span>
+        <span id="chipTemp" class="chip">Temp: --°C</span>
+        <span id="chipWifi" class="chip">Wi-Fi: --</span>
+        <span id="chipViewers" class="chip">Visores: 0</span>
+        <button id="soundToggleBtn" class="btn" title="Sonido de alerta si se desconecta de la corriente">Alerta: OFF</button>
+        <button id="helpBtn" class="btn" title="Ayuda e información">?</button>
+        <button id="logoutBtn" class="btn">Salir</button>
+      </div>
+    </header>
+
+    <div id="powerBanner" class="alert-banner hidden">
+      <span id="powerBannerText">¡ATENCIÓN! La cámara fue desconectada de la corriente eléctrica.</span>
+      <button id="muteBannerBtn" class="btn btn-danger" style="padding:5px 10px">Silenciar</button>
+    </div>
+
+    <main class="main-grid">
+      <section class="video-card">
+        <div id="videoStage" class="video-stage">
+          <img id="streamImg" alt="Transmisión en vivo">
+          <div id="streamOverlay" class="video-overlay-msg">Conectando con la cámara...</div>
+        </div>
+        <div class="video-bar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="reconnectBtn" class="btn">Reconectar</button>
+            <button id="snapshotBtn" class="btn">Capturar foto</button>
+            <button id="rotateBtn" class="btn">Rotar 90°</button>
+          </div>
+          <button id="fullscreenBtn" class="btn btn-primary">Pantalla completa</button>
+        </div>
+      </section>
+
+      <aside class="controls-card">
+        <div class="ctrl-section">
+          <h3>Cámara activa</h3>
+          <div class="ctrl-grid-2">
+            <button id="camBackBtn" class="btn" data-cam="back">Trasera</button>
+            <button id="camFrontBtn" class="btn" data-cam="front">Frontal</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <h3>Modo Filtro Noche</h3>
+          <div class="ctrl-grid-3">
+            <button id="nightOffBtn" class="btn" data-night="OFF">Normal</button>
+            <button id="nightEnhBtn" class="btn" data-night="ENHANCED">Noche</button>
+            <button id="nightGreenBtn" class="btn" data-night="GREEN_VISION">Verde</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <h3>Luz auxiliar (Linterna)</h3>
+          <div class="ctrl-grid-2">
+            <button id="torchOffBtn" class="btn" data-torch="false">Apagada</button>
+            <button id="torchOnBtn" class="btn" data-torch="true">Encendida</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <h3>Calidad de video</h3>
+          <div class="ctrl-grid-3">
+            <button id="qualLowBtn" class="btn" data-qual="LOW">Ahorro</button>
+            <button id="qualMedBtn" class="btn" data-qual="MEDIUM">Normal</button>
+            <button id="qualHighBtn" class="btn" data-qual="HIGH">Alta</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <h3>Pantalla del Samsung A03</h3>
+          <div class="ctrl-grid-3">
+            <button id="scrBlackBtn" class="btn" data-scr="BLACK">Apagada</button>
+            <button id="scrDimBtn" class="btn" data-scr="DIM">Tenue</button>
+            <button id="scrNormBtn" class="btn" data-scr="NORMAL">Visible</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- HELP / INFO MODAL -->
+  <div id="helpModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h2>Crashing-Cam • Información y Ayuda</h2>
+      <div id="infoBox" class="info-kv">Cargando estado...</div>
+      <ul>
+        <li><strong>Clave guardada:</strong> Una vez ingresada, este navegador la recuerda en caché automáticamente.</li>
+        <li><strong>Filtro Noche:</strong> Aumenta la ganancia/exposición y reduce ruido en ambientes con poca luz.</li>
+        <li><strong>Alerta de energía:</strong> Si se corta la luz o se desconecta el cargador, el indicador superior parpadea en rojo.</li>
+        <li><strong>Pantalla del A03:</strong> Mantenela en <em>Apagada</em> para evitar calor en uso 24/7.</li>
+      </ul>
+      <div style="display:flex;justify-content:flex-end">
+        <button id="closeHelpBtn" class="btn btn-primary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const TOKEN_KEY = "crashing_cam_token";
+  let token = localStorage.getItem(TOKEN_KEY) || "";
+  let statusTimer = null;
+  let watchdogTimer = null;
+  let lastStatus = null;
+  let soundAlertEnabled = false;
+  let bannerMuted = false;
+  let lastBeepAt = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  function authHeaders(extra) {
+    const h = Object.assign({}, extra || {});
+    if (token) h["Authorization"] = "Bearer " + token;
+    return h;
+  }
+
+  async function apiFetch(url, options) {
+    const opts = Object.assign({ credentials: "same-origin" }, options || {});
+    opts.headers = authHeaders(opts.headers);
+    return fetch(url, opts);
+  }
+
+  function showLogin(errText) {
+    stopMonitorLoops();
+    $("monitorView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    $("loginError").textContent = errText || "";
+    $("keyInput").focus();
+  }
+
+  function showMonitor() {
+    $("loginView").classList.add("hidden");
+    $("monitorView").classList.remove("hidden");
+    startStream();
+    startMonitorLoops();
+  }
+
+  async function checkSession() {
+    try {
+      const res = await apiFetch("/api/session");
+      const data = await res.json();
+      if (data.authenticated) {
+        showMonitor();
+      } else {
+        showLogin("");
+      }
+    } catch (e) {
+      showLogin("No se pudo comunicar con la cámara.");
+    }
+  }
+
+  $("toggleKeyBtn").addEventListener("click", () => {
+    const inp = $("keyInput");
+    const isPass = inp.type === "password";
+    inp.type = isPass ? "text" : "password";
+    $("toggleKeyBtn").textContent = isPass ? "Ocultar" : "Ver";
+  });
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const key = $("keyInput").value;
+    $("loginBtn").disabled = true;
+    $("loginError").textContent = "";
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.token) {
+        token = data.token;
+        localStorage.setItem(TOKEN_KEY, token);
+        $("keyInput").value = "";
+        showMonitor();
+      } else {
+        $("loginError").textContent = data.error || "Clave incorrecta.";
+      }
+    } catch (err) {
+      $("loginError").textContent = "Error de conexión con el teléfono.";
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    try { await apiFetch("/api/logout", { method: "POST" }); } catch (_) {}
+    token = "";
+    localStorage.removeItem(TOKEN_KEY);
+    $("streamImg").src = "";
+    showLogin("");
+  });
+
+  function startStream() {
+    const img = $("streamImg");
+    $("streamOverlay").classList.remove("hidden");
+    $("streamOverlay").textContent = "Conectando con la cámara...";
+    const q = token ? ("?token=" + encodeURIComponent(token) + "&t=" + Date.now()) : ("?t=" + Date.now());
+    img.src = "/stream" + q;
+  }
+
+  $("streamImg").addEventListener("load", () => {
+    $("streamOverlay").classList.add("hidden");
+    $("liveBadge").textContent = "EN VIVO";
+    $("liveBadge").classList.remove("offline");
+  });
+
+  $("streamImg").addEventListener("error", () => {
+    $("streamOverlay").classList.remove("hidden");
+    $("streamOverlay").textContent = "Señal interrumpida. Reintentando...";
+    $("liveBadge").textContent = "RECONECTANDO";
+    $("liveBadge").classList.add("offline");
+  });
+
+  $("reconnectBtn").addEventListener("click", startStream);
+
+  $("snapshotBtn").addEventListener("click", () => {
+    const q = token ? ("?token=" + encodeURIComponent(token) + "&t=" + Date.now()) : ("?t=" + Date.now());
+    const a = document.createElement("a");
+    a.href = "/snapshot" + q;
+    a.download = "crashing-cam-" + new Date().toISOString().replace(/[:.]/g, "-") + ".jpg";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  $("rotateBtn").addEventListener("click", async () => {
+    const cur = lastStatus ? lastStatus.rotation : 0;
+    const next = (cur + 90) % 360;
+    await sendControl("set_rotation", next);
+  });
+
+  $("fullscreenBtn").addEventListener("click", () => {
+    const stage = $("videoStage");
+    if (!document.fullscreenElement) {
+      if (stage.requestFullscreen) stage.requestFullscreen();
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen();
+    }
+  });
+
+  async function sendControl(action, value) {
+    try {
+      const res = await apiFetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, value })
+      });
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        token = "";
+        showLogin("Sesión expirada. Ingresá la clave nuevamente.");
+        return;
+      }
+      const data = await res.json();
+      if (data && data.ok) {
+        applyStatus(data);
+      }
+    } catch (_) {}
+  }
+
+  document.querySelectorAll("[data-cam]").forEach(b => {
+    b.addEventListener("click", () => sendControl("set_camera", b.dataset.cam));
+  });
+  document.querySelectorAll("[data-night]").forEach(b => {
+    b.addEventListener("click", () => sendControl("set_night_mode", b.dataset.night));
+  });
+  document.querySelectorAll("[data-torch]").forEach(b => {
+    b.addEventListener("click", () => sendControl("set_torch", b.dataset.torch === "true"));
+  });
+  document.querySelectorAll("[data-qual]").forEach(b => {
+    b.addEventListener("click", () => sendControl("set_quality", b.dataset.qual));
+  });
+  document.querySelectorAll("[data-scr]").forEach(b => {
+    b.addEventListener("click", () => sendControl("set_screen", b.dataset.scr));
+  });
+
+  $("soundToggleBtn").addEventListener("click", () => {
+    soundAlertEnabled = !soundAlertEnabled;
+    bannerMuted = false;
+    $("soundToggleBtn").textContent = soundAlertEnabled ? "Alerta: ON" : "Alerta: OFF";
+    $("soundToggleBtn").classList.toggle("btn-active", soundAlertEnabled);
+  });
+
+  $("muteBannerBtn").addEventListener("click", () => {
+    bannerMuted = true;
+    $("powerBanner").classList.add("hidden");
+  });
+
+  $("helpBtn").addEventListener("click", () => $("helpModal").classList.remove("hidden"));
+  $("closeHelpBtn").addEventListener("click", () => $("helpModal").classList.add("hidden"));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "F1") {
+      e.preventDefault();
+      $("helpModal").classList.toggle("hidden");
+    } else if (e.key === "Escape") {
+      $("helpModal").classList.add("hidden");
+    }
+  });
+
+  function playBeep() {
+    const now = Date.now();
+    if (now - lastBeepAt < 6000) return;
+    lastBeepAt = now;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 220);
+    } catch (_) {}
+  }
+
+  function formatUptime(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return `${h}h ${m}m ${s}s`;
+  }
+
+  function applyStatus(s) {
+    lastStatus = s;
+
+    // Battery & power
+    const bat = s.batteryPercent >= 0 ? `${s.batteryPercent}%` : "--%";
+    const plugLabel = s.isPlugged ? `Enchufado (${s.plugType})` : "DESCONECTADO";
+    const chipBat = $("chipBattery");
+    chipBat.textContent = `Batería: ${bat} • ${plugLabel}`;
+    chipBat.className = "chip " + (!s.isPlugged || s.batteryPercent <= 20 ? "alert" : "ok");
+
+    // Temp
+    const chipTemp = $("chipTemp");
+    chipTemp.textContent = `Temp: ${s.batteryTempC.toFixed(1)}°C`;
+    chipTemp.className = "chip " + (s.batteryTempC >= 42 ? "alert" : (s.batteryTempC >= 38 ? "warn" : ""));
+
+    // Wi-Fi & Viewers
+    $("chipWifi").textContent = `Wi-Fi: ${s.wifiBars}/4 (${s.wifiRssi} dBm)`;
+    $("chipViewers").textContent = `Visores: ${s.activeViewers}`;
+
+    // Alert banner
+    if (s.powerAlert) {
+      if (!s.isPlugged) {
+        $("powerBannerText").textContent = `¡ATENCIÓN! Cámara desconectada de la corriente (Batería ${bat}).`;
+      } else if (s.batteryTempC >= 42) {
+        $("powerBannerText").textContent = `¡ALERTA TÉRMICA! Temperatura de batería alta: ${s.batteryTempC.toFixed(1)}°C.`;
+      } else {
+        $("powerBannerText").textContent = `¡BATERÍA BAJA! Nivel actual: ${bat}.`;
+      }
+      if (!bannerMuted) $("powerBanner").classList.remove("hidden");
+      if (soundAlertEnabled) playBeep();
+    } else {
+      bannerMuted = false;
+      $("powerBanner").classList.add("hidden");
+    }
+
+    // Active buttons
+    $("camBackBtn").classList.toggle("btn-active", s.camera === "back");
+    $("camFrontBtn").classList.toggle("btn-active", s.camera === "front");
+
+    $("nightOffBtn").classList.toggle("btn-active", s.nightMode === "OFF");
+    $("nightEnhBtn").classList.toggle("btn-night", s.nightMode === "ENHANCED");
+    $("nightGreenBtn").classList.toggle("btn-night", s.nightMode === "GREEN_VISION");
+
+    const isFront = s.camera === "front";
+    $("torchOnBtn").disabled = isFront;
+    $("torchOffBtn").disabled = isFront;
+    $("torchOffBtn").classList.toggle("btn-active", !s.torch && !isFront);
+    $("torchOnBtn").classList.toggle("btn-active", s.torch && !isFront);
+
+    $("qualLowBtn").classList.toggle("btn-active", s.quality === "LOW");
+    $("qualMedBtn").classList.toggle("btn-active", s.quality === "MEDIUM");
+    $("qualHighBtn").classList.toggle("btn-active", s.quality === "HIGH");
+
+    $("scrBlackBtn").classList.toggle("btn-active", s.screenMode === "BLACK");
+    $("scrDimBtn").classList.toggle("btn-active", s.screenMode === "DIM");
+    $("scrNormBtn").classList.toggle("btn-active", s.screenMode === "NORMAL");
+
+    // Info modal content
+    const localUrl = s.localIp ? `http://${s.localIp}:8080` : "No disponible";
+    const tsUrl = s.tailscaleIp ? `http://${s.tailscaleIp}:8080` : "Inactivo";
+    $("infoBox").innerHTML =
+      `<strong>Versión:</strong> ${s.version} (2026-12-17)<br>` +
+      `<strong>URL Local:</strong> ${localUrl}<br>` +
+      `<strong>URL Remota (Tailscale):</strong> ${tsUrl}<br>` +
+      `<strong>Tiempo activo:</strong> ${formatUptime(s.uptimeSeconds)}<br>` +
+      `<strong>Rotación actual:</strong> ${s.rotation}°` +
+      (s.isDefaultKey ? `<br><span style="color:#e3b341"><strong>Aviso:</strong> Clave predeterminada activa.</span>` : "");
+  }
+
+  async function pollStatus() {
+    try {
+      const res = await apiFetch("/api/status");
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        token = "";
+        showLogin("Sesión expirada. Ingresá la clave nuevamente.");
+        return;
+      }
+      const data = await res.json();
+      if (data && data.ok) {
+        applyStatus(data);
+        $("liveBadge").textContent = "EN VIVO";
+        $("liveBadge").classList.remove("offline");
+      }
+    } catch (_) {
+      $("liveBadge").textContent = "SIN CONEXIÓN";
+      $("liveBadge").classList.add("offline");
+    }
+  }
+
+  function startMonitorLoops() {
+    stopMonitorLoops();
+    pollStatus();
+    statusTimer = setInterval(pollStatus, 2500);
+    watchdogTimer = setInterval(() => {
+      const img = $("streamImg");
+      if (!img.complete || img.naturalWidth === 0) {
+        startStream();
+      }
+    }, 6000);
+  }
+
+  function stopMonitorLoops() {
+    if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+    if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+  }
+
+  checkSession();
+})();
+</script>
+</body>
+</html>
