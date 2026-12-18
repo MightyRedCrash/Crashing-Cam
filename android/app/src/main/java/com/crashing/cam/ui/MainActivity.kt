@@ -197,7 +197,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         txtPowerStatus = TextView(this).apply {
-            text = "Energia: leyendo bateria..."
+            text = "Energía: leyendo batería..."
             textSize = 16f
             setTextColor(Color.parseColor("#E6EDF3"))
             setPadding(0, 8, 0, 8)
@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         txtVersion = TextView(this).apply {
-            text = "v${BuildConfig.VERSION_NAME} • Modo Camara Dedicada (5 toques = Admin)"
+            text = "v${BuildConfig.VERSION_NAME} • Modo Cámara Dedicada (5 toques = Admin)"
             textSize = 12f
             setTextColor(Color.parseColor("#484F58"))
             setPadding(24, 24, 24, 24)
@@ -280,13 +280,13 @@ class MainActivity : AppCompatActivity() {
         )
 
         val plugStr = if (snap.isPlugged) "Enchufado (${snap.plugType})" else "DESCONECTADO"
-        txtPowerStatus.text = "Bateria: ${snap.batteryPercent}% • $plugStr • ${"%.1f".format(snap.batteryTempC)}°C"
+        txtPowerStatus.text = "Batería: ${snap.batteryPercent}% • $plugStr • ${"%.1f".format(snap.batteryTempC)}°C"
         txtPowerStatus.setTextColor(
             if (snap.powerAlert) Color.parseColor("#FF5555") else Color.parseColor("#E6EDF3")
         )
 
         val camName = if (svc.cameraEngine.facing.apiName == "front") "Frontal" else "Trasera"
-        txtCameraStats.text = "Camara: $camName • Visores: $viewers"
+        txtCameraStats.text = "Cámara: $camName • Visores: $viewers"
 
         if (svc.authManager.isDefaultKey()) {
             txtKeyHint.text = "AVISO: Clave predeterminada activa (crashing123). Toca 5 veces abajo para cambiar."

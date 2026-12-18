@@ -8,11 +8,12 @@ import webbrowser
 from pathlib import Path
 from typing import Dict, Optional
 
-from PySide6.QtCore import QByteArray, QTimer, Qt
+from PySide6.QtCore import QByteArray, QEvent, QTimer, Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -182,12 +183,24 @@ class MainWindow(QMainWindow):
     def _build_connect_tab(self) -> QWidget:
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
+
+        # First-time onboarding banner (visible only when no URLs are configured yet)
+        self.onboarding_banner = QLabel(
+            "<b>¿Primera vez?</b> Conectá el Samsung A03 por USB y hacé clic en "
+            "<b>Instalar en A03 (USB)</b> abajo. Si ya está instalado, pegá la IP de la cámara y presioná Enter."
+        )
+        self.onboarding_banner.setWordWrap(True)
+        self.onboarding_banner.setStyleSheet(
+            "background-color: #13233a; border: 1px solid #388bfd; border-radius: 8px; "
+            "padding: 10px 12px; color: #dbeafe; font-size: 12px;"
+        )
+        layout.addWidget(self.onboarding_banner)
 
         # Config group
         cfg_box = QGroupBox("Direcciones de la cámara (Samsung Galaxy A03)")
         form = QFormLayout(cfg_box)
-        form.setSpacing(10)
+        form.setSpacing(9)
 
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText("Ej: Samsung A03 - Entrada")
@@ -195,18 +208,28 @@ class MainWindow(QMainWindow):
 
         local_row = QHBoxLayout()
         self.local_edit = QLineEdit()
-        self.local_edit.setPlaceholderText("Ej: http://192.168.1.50:8080")
+        self.local_edit.setPlaceholderText("Ej: 192.168.1.50 (se completa http://...:8080)")
         self.local_edit.editingFinished.connect(self._save_fields)
+        self.local_edit.returnPressed.connect(self.start_probe)
+        self.btn_copy_local = QPushButton("Copiar")
+        self.btn_copy_local.setFixedWidth(68)
+        self.btn_copy_local.clicked.connect(lambda: self.copy_url("local"))
         self.local_badge = self._make_badge("SIN VERIFICAR", "#8b949e")
         local_row.addWidget(self.local_edit, stretch=1)
+        local_row.addWidget(self.btn_copy_local)
         local_row.addWidget(self.local_badge)
 
         remote_row = QHBoxLayout()
         self.remote_edit = QLineEdit()
-        self.remote_edit.setPlaceholderText("Ej: http://100.64.0.10:8080 (Tailscale)")
+        self.remote_edit.setPlaceholderText("Ej: 100.64.0.10 (IP de Tailscale fuera de casa)")
         self.remote_edit.editingFinished.connect(self._save_fields)
+        self.remote_edit.returnPressed.connect(self.start_probe)
+        self.btn_copy_remote = QPushButton("Copiar")
+        self.btn_copy_remote.setFixedWidth(68)
+        self.btn_copy_remote.clicked.connect(lambda: self.copy_url("remote"))
         self.remote_badge = self._make_badge("SIN VERIFICAR", "#8b949e")
         remote_row.addWidget(self.remote_edit, stretch=1)
+        remote_row.addWidget(self.btn_copy_remote)
         remote_row.addWidget(self.remote_badge)
 
         form.addRow("Nombre:", self.name_edit)
@@ -243,10 +266,10 @@ class MainWindow(QMainWindow):
         open_v.addLayout(btn_row)
         layout.addWidget(open_box)
 
-        # Tools & Samsung A03 USB utilities
+        # Tools & Samsung A03 USB utilities (2-row responsive grid)
         tools_box = QGroupBox("Herramientas e instalación en Samsung A03 (USB)")
-        tools_row = QHBoxLayout(tools_box)
-        tools_row.setSpacing(8)
+        tools_grid = QGridLayout(tools_box)
+        tools_grid.setSpacing(8)
 
         self.btn_probe = QPushButton("Verificar conexión")
         self.btn_probe.clicked.connect(self.start_probe)
@@ -254,7 +277,7 @@ class MainWindow(QMainWindow):
         self.btn_import = QPushButton("Importar .url")
         self.btn_import.clicked.connect(self.import_urls_clicked)
 
-        self.btn_install = QPushButton("Instalar en A03")
+        self.btn_install = QPushButton("Instalar en A03 (USB)")
         self.btn_install.clicked.connect(lambda: self._run_installer_bat("Instalar-Crashing-Cam.bat"))
 
         self.btn_exit_kiosk = QPushButton("Desactivar Kiosco")
@@ -263,14 +286,15 @@ class MainWindow(QMainWindow):
         self.btn_restore = QPushButton("Restaurar Apps")
         self.btn_restore.clicked.connect(lambda: self._run_installer_bat("Restaurar-Apps-A03.bat"))
 
-        for btn in (
-            self.btn_probe,
-            self.btn_import,
-            self.btn_install,
-            self.btn_exit_kiosk,
-            self.btn_restore,
-        ):
-            tools_row.addWidget(btn)
+        self.btn_guide = QPushButton("Guía Rápida (F1)")
+        self.btn_guide.clicked.connect(lambda: self.tabs.setCurrentIndex(1))
+
+        tools_grid.addWidget(self.btn_probe, 0, 0)
+        tools_grid.addWidget(self.btn_import, 0, 1)
+        tools_grid.addWidget(self.btn_install, 0, 2)
+        tools_grid.addWidget(self.btn_exit_kiosk, 1, 0)
+        tools_grid.addWidget(self.btn_restore, 1, 1)
+        tools_grid.addWidget(self.btn_guide, 1, 2)
 
         layout.addWidget(tools_box)
         layout.addStretch()
@@ -311,6 +335,11 @@ class MainWindow(QMainWindow):
         self.remote_edit.setText(self.cfg.remote_url)
         if 0 <= self.cfg.last_tab < self.tabs.count():
             self.tabs.setCurrentIndex(self.cfg.last_tab)
+        self._update_onboarding_visibility()
+
+    def _update_onboarding_visibility(self) -> None:
+        has_any_url = bool(self.cfg.local_url or self.cfg.remote_url)
+        self.onboarding_banner.setVisible(not has_any_url)
 
     def _save_fields(self) -> None:
         self.cfg.camera_name = self.name_edit.text().strip() or "Samsung A03 - Principal"
@@ -318,7 +347,34 @@ class MainWindow(QMainWindow):
         self.cfg.remote_url = normalize_url(self.remote_edit.text())
         self.local_edit.setText(self.cfg.local_url)
         self.remote_edit.setText(self.cfg.remote_url)
+        self._update_onboarding_visibility()
         self.store.save(self.cfg)
+
+    def copy_url(self, kind: str) -> bool:
+        """Copy the local or remote camera URL to the clipboard."""
+        self._save_fields()
+        target = self.cfg.local_url if kind == "local" else self.cfg.remote_url
+        if not target:
+            self.footer_status.setText("No hay URL para copiar en ese campo.")
+            return False
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(target)
+        self.footer_status.setText(f"URL copiada al portapapeles: {target}")
+        return True
+
+    def _check_shortcuts_if_active(self) -> None:
+        self.cfg, changed = self.store.import_installer_shortcuts(self.cfg)
+        if changed:
+            self.store.save(self.cfg)
+            self._load_config_into_ui()
+            self.footer_status.setText("Nuevas URLs detectadas desde el instalador.")
+            self.start_probe()
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            QTimer.singleShot(0, self._check_shortcuts_if_active)
 
     def _on_tab_changed(self, idx: int) -> None:
         self.cfg.last_tab = idx
@@ -372,8 +428,10 @@ class MainWindow(QMainWindow):
 
         if local_info.get("online") or remote_info.get("online"):
             self.footer_status.setText("Cámara lista para abrir.")
+        elif not self.cfg.local_url and not self.cfg.remote_url:
+            self.footer_status.setText("Configurá tu Samsung A03 con 'Instalar en A03 (USB)' o pegá la IP arriba.")
         else:
-            self.footer_status.setText("No se detectó respuesta aún (verifica Wi-Fi/Tailscale o ingresa la IP).")
+            self.footer_status.setText("No se detectó respuesta aún (verificá Wi-Fi/Tailscale o revisá la IP).")
 
     def open_auto_url(self) -> None:
         self._save_fields()

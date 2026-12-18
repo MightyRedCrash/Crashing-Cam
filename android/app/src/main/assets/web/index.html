@@ -332,6 +332,22 @@
     line-height: 1.5;
   }
   .modal-box ul { padding-left: 18px; margin: 8px 0 14px; }
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(19, 25, 34, 0.95);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 60;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    pointer-events: none;
+  }
   .info-kv {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -477,6 +493,8 @@
     </div>
   </div>
 
+  <div id="toast" class="toast hidden"></div>
+
 <script>
 (function() {
   const TOKEN_KEY = "crashing_cam_token";
@@ -487,8 +505,19 @@
   let soundAlertEnabled = false;
   let bannerMuted = false;
   let lastBeepAt = 0;
+  let streamErrored = false;
+  let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+  }
 
   function authHeaders(extra) {
     const h = Object.assign({}, extra || {});
@@ -576,6 +605,7 @@
 
   function startStream() {
     const img = $("streamImg");
+    streamErrored = false;
     $("streamOverlay").classList.remove("hidden");
     $("streamOverlay").textContent = "Conectando con la cámara...";
     const q = token ? ("?token=" + encodeURIComponent(token) + "&t=" + Date.now()) : ("?t=" + Date.now());
@@ -583,19 +613,24 @@
   }
 
   $("streamImg").addEventListener("load", () => {
+    streamErrored = false;
     $("streamOverlay").classList.add("hidden");
     $("liveBadge").textContent = "EN VIVO";
     $("liveBadge").classList.remove("offline");
   });
 
   $("streamImg").addEventListener("error", () => {
+    streamErrored = true;
     $("streamOverlay").classList.remove("hidden");
     $("streamOverlay").textContent = "Señal interrumpida. Reintentando...";
     $("liveBadge").textContent = "RECONECTANDO";
     $("liveBadge").classList.add("offline");
   });
 
-  $("reconnectBtn").addEventListener("click", startStream);
+  $("reconnectBtn").addEventListener("click", () => {
+    showToast("Reconectando transmisión...");
+    startStream();
+  });
 
   $("snapshotBtn").addEventListener("click", () => {
     const q = token ? ("?token=" + encodeURIComponent(token) + "&t=" + Date.now()) : ("?t=" + Date.now());
@@ -605,6 +640,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
+    showToast("Capturando foto...");
   });
 
   $("rotateBtn").addEventListener("click", async () => {
@@ -622,6 +658,15 @@
     }
   });
 
+  const CONTROL_LABELS = {
+    set_camera: (v) => v === "front" ? "Cámara frontal activada" : "Cámara trasera activada",
+    set_night_mode: (v) => v === "OFF" ? "Filtro noche desactivado" : (v === "GREEN_VISION" ? "Visión verde activada" : "Modo noche activado"),
+    set_torch: (v) => v ? "Linterna encendida" : "Linterna apagada",
+    set_quality: (v) => `Calidad ajustada (${v})`,
+    set_rotation: (v) => `Rotación: ${v}°`,
+    set_screen: (v) => v === "BLACK" ? "Pantalla del A03 apagada" : (v === "DIM" ? "Pantalla del A03 tenue" : "Pantalla del A03 visible")
+  };
+
   async function sendControl(action, value) {
     try {
       const res = await apiFetch("/api/control", {
@@ -638,8 +683,13 @@
       const data = await res.json();
       if (data && data.ok) {
         applyStatus(data);
+        if (CONTROL_LABELS[action]) {
+          showToast(CONTROL_LABELS[action](value));
+        }
       }
-    } catch (_) {}
+    } catch (_) {
+      showToast("No se pudo enviar el comando");
+    }
   }
 
   document.querySelectorAll("[data-cam]").forEach(b => {
@@ -802,7 +852,7 @@
     statusTimer = setInterval(pollStatus, 2500);
     watchdogTimer = setInterval(() => {
       const img = $("streamImg");
-      if (!img.complete || img.naturalWidth === 0) {
+      if (streamErrored || img.naturalWidth === 0) {
         startStream();
       }
     }, 6000);

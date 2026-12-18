@@ -73,7 +73,10 @@ if (Test-Path $TailscaleApk) {
 }
 
 $useKiosk = $true
-$ansKiosk = Read-Host "Activar Modo Camara Dedicada (Kiosco + limpieza de apps innecesarias)? (S/N, Enter = S)"
+Write-Host "`nModo Camara Dedicada (Kiosco + limpieza):" -ForegroundColor White
+Write-Host "  S = Telefono 100% dedicado (deshabilita Chrome, YouTube, Facebook, etc.)" -ForegroundColor Gray
+Write-Host "  N = Conservar tus apps y cuentas actuales (solo instala la camara)" -ForegroundColor Gray
+$ansKiosk = Read-Host "Activar Modo Camara Dedicada? (S/N, Enter = S)"
 if ($ansKiosk.Trim().ToUpper() -eq "N") { $useKiosk = $false }
 
 # 2. Esperar conexion USB ADB
@@ -175,10 +178,10 @@ if ($useKiosk) {
     }
 }
 
-# 7. Provisionar clave de acceso
+# 7. Provisionar clave de acceso (comillas simples POSIX para soportar simbolos y espacios en /system/bin/sh)
 Write-Step "Paso 7: Configurando clave de acceso en la camara"
-$escapedKey = $camKey.Replace('"', '\"')
-$prov = Invoke-Adb @("shell", "am", "broadcast", "-n", "com.crashing.cam/.receiver.ProvisionReceiver", "-a", "com.crashing.cam.ACTION_SET_KEY", "--es", "key", $escapedKey)
+$safeKey = "'" + $camKey.Replace("'", "'\''") + "'"
+$prov = Invoke-Adb @("shell", "am", "broadcast", "-n", "com.crashing.cam/.receiver.ProvisionReceiver", "-a", "com.crashing.cam.ACTION_SET_KEY", "--es", "key", $safeKey)
 if ($prov[0] -ne 0) {
     Write-Host "Aviso al provisionar clave por broadcast: $($prov[1])" -ForegroundColor Yellow
 } else {

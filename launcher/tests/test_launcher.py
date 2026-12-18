@@ -68,6 +68,13 @@ class LauncherTests(unittest.TestCase):
     def test_headless_mainwindow_lifecycle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
+            # First-time state without .url shortcuts: onboarding banner should be visible
+            win_empty = MainWindow(base_dir=base)
+            self.assertFalse(win_empty.onboarding_banner.isHidden())
+            self.assertFalse(win_empty.copy_url("local"))
+            win_empty.close()
+
+            # With .url shortcut present: auto-imported, onboarding hidden, copy works
             (base / "Abrir-Crashing-Cam-Local.url").write_text(
                 "[InternetShortcut]\r\nURL=http://127.0.0.1:59999\r\n",
                 encoding="ascii",
@@ -75,6 +82,9 @@ class LauncherTests(unittest.TestCase):
             win = MainWindow(base_dir=base)
             self.assertEqual(win.tabs.count(), 2)
             self.assertEqual(win.local_edit.text(), "http://127.0.0.1:59999")
+            self.assertTrue(win.onboarding_banner.isHidden())
+            self.assertTrue(win.copy_url("local"))
+            self.assertEqual(QApplication.clipboard().text(), "http://127.0.0.1:59999")
             self.assertIn("Samsung Galaxy A03", MANUAL_HTML)
             win.tabs.setCurrentIndex(1)
             self.assertEqual(win.cfg.last_tab, 1)
